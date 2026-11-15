@@ -1,0 +1,45 @@
+# Unreal Engine generated folders
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+
+# Keep platform build config (icons, pak rules) but ignore generated build output
+Build/*
+!Build/*/
+Build/*/**
+!Build/*/PakBlacklist*.txt
+!Build/**/*.ico
+
+# Plugin build output
+Plugins/*/Binaries/
+Plugins/*/Intermediate/
+
+# Visual Studio (regenerated from the .uproject)
+.vs/
+*.sln
+*.slnx
+*.suo
+*.opensdf
+*.sdf
+*.VC.db
+*.VC.opendb
+*.vcxproj
+*.vcxproj.filters
+*.vcxproj.user
+
+# Other IDEs
+.idea/
+.vscode/
+*.code-workspace
+*.xcodeproj
+*.xcworkspace
+
+# OS
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Misc
+*.log
+*.tmp
