@@ -1,5 +1,3 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
 #pragma once
 
 #include "CoreMinimal.h"
@@ -8,9 +6,11 @@
 
 class USpringArmComponent;
 class UCameraComponent;
-class UInputMappingContext;
 class UInputAction;
 class UHealthComponent;
+class UPlayerCombatComponent;
+class UFormVfxComponent;
+class UAnimMontage;
 struct FInputActionValue;
 
 UCLASS()
@@ -22,17 +22,61 @@ public:
 	APlayerCharacter();
 
 protected:
-    virtual void BeginPlay() override;
-    virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
+	virtual void BeginPlay() override;
+	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 
-    void Move(const FInputActionValue& Value);
-    void Look(const FInputActionValue& Value);
+	void Move(const FInputActionValue& Value);
+	void Look(const FInputActionValue& Value);
+	void OnAttack();
+	void OnDodge();
+	void OnSwitchForm();
+	UFUNCTION()
+	void HandleDeath(AActor* Killer);
+	void RestartLevel();
 
-    UPROPERTY(VisibleAnywhere) USpringArmComponent* CameraBoom;
-    UPROPERTY(VisibleAnywhere) UCameraComponent* FollowCamera;
-    UPROPERTY(VisibleAnywhere) UHealthComponent* Health;
+	/** Optional. If empty, the character ragdolls. */
+	UPROPERTY(EditDefaultsOnly, Category = "Death")
+	TSoftObjectPtr<UAnimMontage> DeathMontage;
 
-    UPROPERTY(EditDefaultsOnly, Category = "Input") UInputAction* MoveAction;
-    UPROPERTY(EditDefaultsOnly, Category = "Input") UInputAction* LookAction;
+	UPROPERTY(EditDefaultsOnly, Category = "Death", meta = (ClampMin = "0.5"))
+	float RestartDelay = 3.f;
 
+	FTimerHandle RestartTimer;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<USpringArmComponent> CameraBoom;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UCameraComponent> FollowCamera;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UHealthComponent> Health;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UPlayerCombatComponent> Combat;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UFormVfxComponent> FormVfx;
+
+	// The input mapping context is added by the player controller.
+	UPROPERTY(EditDefaultsOnly, Category = "Input")
+	TObjectPtr<UInputAction> MoveAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Input")
+	TObjectPtr<UInputAction> LookAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Input")
+	TObjectPtr<UInputAction> AttackAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Input")
+	TObjectPtr<UInputAction> DodgeAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Input")
+	TObjectPtr<UInputAction> SwitchFormAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Camera")
+	float MinPitch = -60.f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Camera")
+	float MaxPitch = 40.f;
 };

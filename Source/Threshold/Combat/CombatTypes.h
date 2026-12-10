@@ -13,7 +13,7 @@ enum class ECombatState : uint8
 {
 	Idle,
 	Attacking,      // Startup + active frames of an attack
-	Recovering,     // Post-attack recovery, cancel windows live here
+	Recovering,     // Post-hit recovery; dodge may cancel from here
 	Dodging,
 	Staggered,
 	Transforming,   // Weapon form change in progress
@@ -26,6 +26,16 @@ enum class EThresholdForm : uint8
 	Edge,   // Fast, precise
 	Weight, // Slow, heavy, breaks armor
 	Reach   // Longer range, piercing (added later)
+};
+
+/** Dodge directions, relative to where the character is facing. */
+UENUM(BlueprintType)
+enum class EDodgeDirection : uint8
+{
+	Forward,
+	Back,
+	Left,
+	Right
 };
 
 /** Helper: states in which the combatant may start a new action. */

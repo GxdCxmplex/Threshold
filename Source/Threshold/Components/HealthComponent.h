@@ -12,7 +12,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnDeath, AActor*, Killer);
  * so anything that calls UGameplayStatics::ApplyDamage works with it.
  * Attack code decides IF a hit lands; this decides what receiving damage does.
  */
-UCLASS(ClassGroup=(Combat), meta=(BlueprintSpawnableComponent))
+UCLASS(ClassGroup = (Combat), meta = (BlueprintSpawnableComponent))
 class THRESHOLD_API UHealthComponent : public UActorComponent
 {
 	GENERATED_BODY()
@@ -31,6 +31,13 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Health")
 	bool IsDead() const { return bIsDead; }
+
+	/** While invulnerable (e.g. during dodge frames) incoming damage is ignored. */
+	UFUNCTION(BlueprintCallable, Category = "Health")
+	void SetInvulnerable(bool bNewInvulnerable) { bInvulnerable = bNewInvulnerable; }
+
+	UFUNCTION(BlueprintPure, Category = "Health")
+	bool IsInvulnerable() const { return bInvulnerable; }
 
 	/** Set max health at runtime (e.g. from enemy data) and refill. */
 	UFUNCTION(BlueprintCallable, Category = "Health")
@@ -60,4 +67,7 @@ protected:
 
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Health")
 	bool bIsDead = false;
+
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Health")
+	bool bInvulnerable = false;
 };

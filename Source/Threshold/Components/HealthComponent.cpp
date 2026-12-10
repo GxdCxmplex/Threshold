@@ -41,7 +41,7 @@ void UHealthComponent::Heal(float Amount)
 void UHealthComponent::HandleTakeAnyDamage(AActor* DamagedActor, float Damage, const UDamageType* DamageType,
 	AController* InstigatedBy, AActor* DamageCauser)
 {
-	if (bIsDead || Damage <= 0.f)
+	if (bIsDead || bInvulnerable || Damage <= 0.f)
 	{
 		return;
 	}

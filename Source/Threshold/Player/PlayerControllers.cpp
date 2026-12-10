@@ -12,6 +12,7 @@
 void APlayerControllers::BeginPlay()
 {
     Super::BeginPlay();
+
     if (auto* Sub = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
     {
         if (DefaultContext) Sub->AddMappingContext(DefaultContext, 0);
