@@ -42,6 +42,13 @@ class THRESHOLD_API UTimeSlowSubsystem : public UTickableWorldSubsystem
 public:
 	void RequestSlowdown(const FTimeSlowSettings& Settings);
 
+	/**
+	 * Slow down and stay slow until EndHeldSlowdown. Uses TimeScale and BlendIn from Settings
+	 * (Hold and BlendOut are ignored; BlendOut is given when you end it).
+	 */
+	void BeginHeldSlowdown(const FTimeSlowSettings& Settings);
+	void EndHeldSlowdown(float BlendOut);
+
 	bool IsSlowing() const { return Phase != EPhase::Idle; }
 
 	virtual void Tick(float DeltaTime) override;
@@ -59,4 +66,5 @@ private:
 	float PhaseTime = 0.f;
 	float StartScale = 1.f;
 	float CurrentScale = 1.f;
+	bool bHeld = false;
 };

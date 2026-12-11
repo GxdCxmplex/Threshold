@@ -10,6 +10,10 @@
  * While Vision is on, the owner's meshes write their Kind into the custom stencil buffer
  * and the Vision post-process draws them through walls. While it is off they cost nothing.
  */
+class UNiagaraSystem;
+class UNiagaraComponent;
+class UMaterialInterface;
+
 UCLASS(ClassGroup = (Vision), meta = (BlueprintSpawnableComponent))
 class THRESHOLD_API UVisionTargetComponent : public UActorComponent
 {
@@ -42,6 +46,22 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Vision")
 	bool bKindFromEnemyAlignment = true;
 
+	/** Vision-only aura for non-enemy targets. Enemies take theirs from the data asset unless this is set. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Vision")
+	TObjectPtr<UNiagaraSystem> AuraSystem;
+
+	/** Vision-only overlay material for non-enemy targets. Enemies take theirs from the data asset unless this is set. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Vision")
+	TObjectPtr<UMaterialInterface> OverlayMaterial;
+
 private:
+	void SetupVisionOnlyEffects();
+
 	bool bVisionOnCached = false;
+
+	UPROPERTY()
+	TObjectPtr<UNiagaraComponent> AuraComp;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> ActiveOverlay;
 };

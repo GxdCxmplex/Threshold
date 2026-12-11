@@ -723,6 +723,7 @@ void UPlayerCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 
 			FThresholdDamageEvent DamageEvent;
 			DamageEvent.Form = CurrentForm->Form;
+			DamageEvent.Alignment = CurrentForm->Alignment;
 			DamageEvent.StaggerPower = CurrentForm->StaggerPower;
 			DamageEvent.HitLocation = Hit.ImpactPoint;
 			DamageEvent.HitDirection = (Target->GetActorLocation() - Char->GetActorLocation()).GetSafeNormal2D();

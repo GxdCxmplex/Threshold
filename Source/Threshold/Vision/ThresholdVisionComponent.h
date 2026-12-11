@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Threshold/Core/TimeSlowSubsystem.h"
 #include "ThresholdVisionComponent.generated.h"
 
 class UCameraComponent;
@@ -49,6 +50,13 @@ protected:
 	/** Scalar parameter in the material that receives 0..1. */
 	UPROPERTY(EditAnywhere, Category = "Vision")
 	FName AlphaParameterName = TEXT("VisionAlpha");
+
+	/** Slow the world for as long as Vision is held. Uses TimeScale and BlendIn; BlendOut is below. Hold is ignored. */
+	UPROPERTY(EditAnywhere, Category = "Vision")
+	bool bSlowTimeWhileActive = true;
+
+	UPROPERTY(EditAnywhere, Category = "Vision", meta = (EditCondition = "bSlowTimeWhileActive"))
+	FTimeSlowSettings ActiveSlowdown = { 0.4f, 0.1f, 0.f, 0.3f };
 
 	UPROPERTY(EditAnywhere, Category = "Vision", meta = (ClampMin = "0.01"))
 	float FadeInTime = 0.25f;

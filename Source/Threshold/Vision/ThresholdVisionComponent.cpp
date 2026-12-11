@@ -1,5 +1,6 @@
 #include "ThresholdVisionComponent.h"
 #include "VisionSubsystem.h"
+#include "Threshold/Core/TimeSlowSubsystem.h"
 #include "Camera/CameraComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
@@ -37,6 +38,20 @@ void UThresholdVisionComponent::SetVisionActive(bool bNewActive)
 		if (UVisionSubsystem* Vision = GetWorld()->GetSubsystem<UVisionSubsystem>())
 		{
 			Vision->SetVisionActive(true);
+		}
+		if (bSlowTimeWhileActive)
+		{
+			if (UTimeSlowSubsystem* Slow = GetWorld()->GetSubsystem<UTimeSlowSubsystem>())
+			{
+				Slow->BeginHeldSlowdown(ActiveSlowdown);
+			}
+		}
+	}
+	else if (bSlowTimeWhileActive)
+	{
+		if (UTimeSlowSubsystem* Slow = GetWorld()->GetSubsystem<UTimeSlowSubsystem>())
+		{
+			Slow->EndHeldSlowdown(ActiveSlowdown.BlendOut);
 		}
 	}
 

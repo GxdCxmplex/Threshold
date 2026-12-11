@@ -7,6 +7,8 @@
 #include "EnemyCombatData.generated.h"
 
 class UAnimMontage;
+class UNiagaraSystem;
+class UMaterialInterface;
 
 /**
  * One asset per enemy type (DA_Enemy_Possessed, DA_Enemy_Bound, ...).
@@ -24,6 +26,14 @@ public:
 	/** Demonic or angelic. Vision outlines it in that colour; abilities can favour one side. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Identity")
 	EThresholdAlignment Alignment = EThresholdAlignment::Demonic;
+
+	/** Niagara aura that exists only while Threshold Vision is on (a halo for angels, smoke for demons...). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Identity|Vision")
+	TSoftObjectPtr<UNiagaraSystem> VisionAura;
+
+	/** Overlay material on the enemy's meshes while Vision is on (rim light, runes, glow...). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Identity|Vision")
+	TSoftObjectPtr<UMaterialInterface> VisionOverlay;
 
 	// --- Stats ------------------------------------------------------------
 

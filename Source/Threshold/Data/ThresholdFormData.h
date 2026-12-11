@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
 #include "Threshold/Combat/CombatTypes.h"
+#include "Threshold/Combat/AlignmentTypes.h"
 #include "ThresholdFormData.generated.h"
 
 class UAnimMontage;
@@ -96,6 +97,9 @@ public:
 	/** Seconds the attacker/target freeze on impact. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Feel", meta = (ClampMin = "0.0"))
 	float HitstopDuration = 0.05f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Damage")
+	EThresholdAlignment Alignment = EThresholdAlignment::Neutral;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Feel")
 	TSubclassOf<UCameraShakeBase> HitCameraShake;

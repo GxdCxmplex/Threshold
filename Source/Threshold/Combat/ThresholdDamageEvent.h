@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Engine/EngineTypes.h"
+#include "Engine/DamageEvents.h"
 #include "Threshold/Combat/CombatTypes.h"
 #include "Threshold/Combat/AlignmentTypes.h"
 
