@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 #include "Threshold/Combat/CombatTypes.h"
+#include "Threshold/Combat/AlignmentTypes.h"
 #include "BaseEnemyCharacter.generated.h"
 
 class UHealthComponent;
@@ -132,7 +133,7 @@ protected:
 
 private:
 	// Stagger
-	void AddStagger(float Amount);
+	void AddStagger(float Amount, EThresholdAlignment HitAlignment);
 	void EnterStagger();
 	/** Shared by stagger and whiff: cancel attack, freeze the AI, play a montage, recover after Duration. */
 	void EnterStun(UAnimMontage* Montage, float Duration);
@@ -149,6 +150,7 @@ private:
 	ECombatState State = ECombatState::Idle;
 	EEnemyAwareness Awareness = EEnemyAwareness::Unaware;
 	bool bWhiffed = false;
+	bool bAttackHitStarted = false; // the current attack's strike window has opened
 	TWeakObjectPtr<AActor> AttackTarget;
 	TWeakObjectPtr<AActor> CombatTarget;
 	float StaggerMeter = 0.f;

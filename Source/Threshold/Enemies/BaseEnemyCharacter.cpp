@@ -3,6 +3,7 @@
 #include "Threshold/Components/HealthComponent.h"
 #include "Threshold/Data/EnemyCombatData.h"
 #include "Threshold/Combat/ThresholdDamageEvent.h"
+#include "Threshold/Vision/VisionTargetComponent.h"
 #include "AIController.h"
 #include "BrainComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -108,11 +109,13 @@ float ABaseEnemyCharacter::TakeDamage(float DamageAmount, FDamageEvent const& Da
 	// Scale by how well the hitting form works against this enemy
 	float Effectiveness = 1.f;
 	float StaggerPower = 0.f;
+	EThresholdAlignment HitAlignment = EThresholdAlignment::Neutral;
 	if (DamageEvent.IsOfType(FThresholdDamageEvent::ClassID))
 	{
 		const FThresholdDamageEvent& HitEvent = static_cast<const FThresholdDamageEvent&>(DamageEvent);
 		Effectiveness = CombatData ? CombatData->GetEffectiveness(HitEvent.Form) : 1.f;
 		StaggerPower = HitEvent.StaggerPower;
+		HitAlignment = HitEvent.Alignment;
 	}
 
 	// Health listens to OnTakeAnyDamage, which fires inside Super::TakeDamage
@@ -120,7 +123,7 @@ float ABaseEnemyCharacter::TakeDamage(float DamageAmount, FDamageEvent const& Da
 	const float Dealt = Super::TakeDamage(DamageAmount * Effectiveness * Punish, DamageEvent, EventInstigator, DamageCauser);
 
 	// Death (if any) was handled by the broadcast above, and AddStagger ignores dead enemies
-	AddStagger(StaggerPower * Effectiveness);
+	AddStagger(StaggerPower * Effectiveness, HitAlignment);
 
 	// Hit by someone: turn on them if they're close, go and look if they're far
 	if (State != ECombatState::Dead && DamageCauser)
@@ -143,7 +146,7 @@ float ABaseEnemyCharacter::TakeDamage(float DamageAmount, FDamageEvent const& Da
 	return Dealt;
 }
 
-void ABaseEnemyCharacter::AddStagger(float Amount)
+void ABaseEnemyCharacter::AddStagger(float Amount, EThresholdAlignment HitAlignment)
 {
 	if (!CombatData || Amount <= 0.f) return;
 	if (State == ECombatState::Dead || State == ECombatState::Staggered) return;
@@ -157,6 +160,14 @@ void ABaseEnemyCharacter::AddStagger(float Amount)
 	else if (State == ECombatState::Idle)
 	{
 		// Small flinch, only when not attacking and only if the enemy has one
+		PlayMontage(CombatData->HitReactionMontage.LoadSynchronous());
+	}
+	else if (State == ECombatState::Attacking && CombatData->bWindupInterruptible && !bAttackHitStarted
+		&& HitAlignment == CombatData->Alignment)
+	{
+		// A hit of the enemy's own alignment during the wind-up cancels the swing.
+		// A different alignment doesn't, and once the strike is live nothing short of a stagger does.
+		CancelAttack();
 		PlayMontage(CombatData->HitReactionMontage.LoadSynchronous());
 	}
 }
@@ -260,6 +271,7 @@ bool ABaseEnemyCharacter::StartAttack(AActor* Target)
 
 	State = ECombatState::Attacking;
 	AttackTarget = Target;
+	bAttackHitStarted = false;
 	AttackMontage = Montage;
 	AttackHitActors.Reset();
 	bAttackHitOpen = false;
@@ -320,6 +332,7 @@ void ABaseEnemyCharacter::BeginAttackHit(const UAnimSequenceBase* Source, const 
 		PrevAttackLocations.Add(GetMesh()->GetSocketLocation(Socket));
 	}
 	bAttackHitOpen = true;
+	bAttackHitStarted = true;
 }
 
 void ABaseEnemyCharacter::EndAttackHit(const UAnimSequenceBase* Source)
@@ -410,6 +423,12 @@ void ABaseEnemyCharacter::HandleDeath(AActor* Killer)
 	State = ECombatState::Dead;
 	bAttackHitOpen = false;
 	GetWorldTimerManager().ClearTimer(StaggerTimer);
+
+	// A dead enemy no longer shows up in Threshold Vision
+	if (UVisionTargetComponent* VisionTarget = FindComponentByClass<UVisionTargetComponent>())
+	{
+		VisionTarget->SetRevealable(false);
+	}
 
 	// Shut the AI down and free the controller
 	if (AAIController* AI = Cast<AAIController>(GetController()))

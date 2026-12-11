@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
 #include "Threshold/Combat/CombatTypes.h"
+#include "Threshold/Combat/AlignmentTypes.h"
 #include "EnemyCombatData.generated.h"
 
 class UAnimMontage;
@@ -18,6 +19,12 @@ class THRESHOLD_API UEnemyCombatData : public UPrimaryDataAsset
 	GENERATED_BODY()
 
 public:
+	// --- Identity ---------------------------------------------------------
+
+	/** Demonic or angelic. Vision outlines it in that colour; abilities can favour one side. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Identity")
+	EThresholdAlignment Alignment = EThresholdAlignment::Demonic;
+
 	// --- Stats ------------------------------------------------------------
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Stats", meta = (ClampMin = "1.0"))
@@ -79,6 +86,14 @@ public:
 	/** Distance (to the target, on the ground plane) at which the enemy starts an attack. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Attacks", meta = (ClampMin = "0.0"))
 	float AttackRange = 180.f;
+
+	/**
+	 * A hit during the wind-up (before the strike window opens) cancels the attack,
+	 * but only if the hit's alignment matches this enemy's Alignment.
+	 * Once the strike is live it can't be interrupted, only a full stagger stops it.
+	 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Attacks")
+	bool bWindupInterruptible = true;
 
 	/** Seconds after an attack ends before the next one may start. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Attacks", meta = (ClampMin = "0.0"))

@@ -11,6 +11,7 @@ class UHealthComponent;
 class UPlayerCombatComponent;
 class UFormVfxComponent;
 class UAnimMontage;
+class UThresholdVisionComponent;
 struct FInputActionValue;
 
 UCLASS()
@@ -30,6 +31,8 @@ protected:
 	void OnAttack();
 	void OnDodge();
 	void OnSwitchForm();
+	void OnVisionBegin();
+	void OnVisionEnd();
 	UFUNCTION()
 	void HandleDeath(AActor* Killer);
 	void RestartLevel();
@@ -56,6 +59,9 @@ protected:
 	TObjectPtr<UPlayerCombatComponent> Combat;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UThresholdVisionComponent> Vision;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UFormVfxComponent> FormVfx;
 
 	// The input mapping context is added by the player controller.
@@ -73,6 +79,9 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, Category = "Input")
 	TObjectPtr<UInputAction> SwitchFormAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Input")
+	TObjectPtr<UInputAction> VisionAction;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Camera")
 	float MinPitch = -60.f;

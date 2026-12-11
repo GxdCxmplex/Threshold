@@ -8,6 +8,7 @@
 #include "Threshold/Components/HealthComponent.h"
 #include "Threshold/Components/PlayerCombatComponent.h"
 #include "Threshold/Components/FormVfxComponent.h"
+#include "Threshold/Vision/ThresholdVisionComponent.h"
 #include "EnhancedInputComponent.h"
 #include "InputActionValue.h"
 #include "Kismet/GameplayStatics.h"
@@ -33,6 +34,7 @@ APlayerCharacter::APlayerCharacter()
 	Health = CreateDefaultSubobject<UHealthComponent>(TEXT("Health"));
 	Combat = CreateDefaultSubobject<UPlayerCombatComponent>(TEXT("Combat"));
 	FormVfx = CreateDefaultSubobject<UFormVfxComponent>(TEXT("FormVfx"));
+	Vision = CreateDefaultSubobject<UThresholdVisionComponent>(TEXT("Vision"));
 
 	// Strafing: the character smoothly turns to face where the camera looks,
 	// so attacks go toward the camera and directional dodges make sense.
@@ -106,6 +108,8 @@ void APlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 		if (AttackAction) EIC->BindAction(AttackAction, ETriggerEvent::Started, this, &APlayerCharacter::OnAttack);
 		if (DodgeAction) EIC->BindAction(DodgeAction, ETriggerEvent::Started, this, &APlayerCharacter::OnDodge);
 		if (SwitchFormAction) EIC->BindAction(SwitchFormAction, ETriggerEvent::Started, this, &APlayerCharacter::OnSwitchForm);
+		if (VisionAction) EIC->BindAction(VisionAction, ETriggerEvent::Started, this, &APlayerCharacter::OnVisionBegin);
+		if (VisionAction) EIC->BindAction(VisionAction, ETriggerEvent::Completed, this, &APlayerCharacter::OnVisionEnd);
 	}
 }
 
@@ -121,7 +125,7 @@ void APlayerCharacter::Look(const FInputActionValue& Value)
 {
 	const FVector2D Axis = Value.Get<FVector2D>();
 	AddControllerYawInput(Axis.X);
-	AddControllerPitchInput(Axis.Y); // IA_Look's mouse mapping needs a Negate modifier on Y
+	AddControllerPitchInput(Axis.Y);
 }
 
 void APlayerCharacter::OnAttack()
@@ -137,4 +141,14 @@ void APlayerCharacter::OnDodge()
 void APlayerCharacter::OnSwitchForm()
 {
 	Combat->CycleForm();
+}
+
+void APlayerCharacter::OnVisionBegin()
+{
+	Vision->SetVisionActive(true);
+}
+
+void APlayerCharacter::OnVisionEnd()
+{
+	Vision->SetVisionActive(false);
 }

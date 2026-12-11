@@ -2,8 +2,8 @@
 
 #include "CoreMinimal.h"
 #include "Engine/EngineTypes.h"
-#include "Engine/DamageEvents.h"
 #include "Threshold/Combat/CombatTypes.h"
+#include "Threshold/Combat/AlignmentTypes.h"
 
 /**
  * Damage event that carries combat context. Send it with AActor::TakeDamage so the
@@ -23,6 +23,9 @@ struct FThresholdDamageEvent : public FDamageEvent
 	}
 
 	EThresholdForm Form = EThresholdForm::Edge;
+
+	/** Demonic, angelic or neutral. A hit whose alignment matches the enemy's can interrupt its wind-up. */
+	EThresholdAlignment Alignment = EThresholdAlignment::Neutral;
 
 	/** Stagger the hit builds on the target before the target's own compatibility is applied. */
 	float StaggerPower = 0.f;
