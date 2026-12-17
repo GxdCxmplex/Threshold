@@ -27,6 +27,10 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Identity")
 	EThresholdAlignment Alignment = EThresholdAlignment::Demonic;
 
+	/** Bosses and elites can opt out of finishers (Ruin / Grace). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Identity")
+	bool bExecutable = true;
+
 	/** Niagara aura that exists only while Threshold Vision is on (a halo for angels, smoke for demons...). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Identity|Vision")
 	TSoftObjectPtr<UNiagaraSystem> VisionAura;
@@ -167,4 +171,28 @@ public:
 	/** Seconds the body stays before it is removed. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Animation", meta = (ClampMin = "0.0"))
 	float DeathLifeSpan = 5.f;
+
+	// --- Death fade ------------------------------------------------------------------
+
+	/** After the body has fallen, its materials are swapped for this and it fades out. Empty = it just stays until removed. Not used for the Grace dissolve. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Death Fade")
+	TSoftObjectPtr<UMaterialInterface> DeathFadeMaterial;
+
+	/** Seconds the body lies there before the fade starts. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Death Fade", meta = (ClampMin = "0.0"))
+	float DeathFadeDelay = 3.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Death Fade", meta = (ClampMin = "0.1"))
+	float DeathFadeTime = 2.f;
+
+	/** Scalar parameter driven from 0 to DeathFadeMax. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Death Fade")
+	FName DeathFadeParam = TEXT("BandWidth");
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Death Fade")
+	float DeathFadeMax = 100000.f;
+
+	/** Set to 0 on the fade material so the whole body fades (the slice looks only apply to Ruin halves). Leave empty to skip. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Death Fade")
+	FName DeathFadeSliceParam = TEXT("SliceEnabled");
 };

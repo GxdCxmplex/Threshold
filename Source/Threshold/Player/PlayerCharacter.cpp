@@ -9,6 +9,8 @@
 #include "Threshold/Components/PlayerCombatComponent.h"
 #include "Threshold/Components/FormVfxComponent.h"
 #include "Threshold/Vision/ThresholdVisionComponent.h"
+#include "Threshold/Abilities/ExecutionComponent.h"
+#include "Threshold/Abilities/DashAttackComponent.h"
 #include "EnhancedInputComponent.h"
 #include "InputActionValue.h"
 #include "Kismet/GameplayStatics.h"
@@ -35,6 +37,8 @@ APlayerCharacter::APlayerCharacter()
 	Combat = CreateDefaultSubobject<UPlayerCombatComponent>(TEXT("Combat"));
 	FormVfx = CreateDefaultSubobject<UFormVfxComponent>(TEXT("FormVfx"));
 	Vision = CreateDefaultSubobject<UThresholdVisionComponent>(TEXT("Vision"));
+	Execution = CreateDefaultSubobject<UExecutionComponent>(TEXT("Execution"));
+	Dash = CreateDefaultSubobject<UDashAttackComponent>(TEXT("Dash"));
 
 	// Strafing: the character smoothly turns to face where the camera looks,
 	// so attacks go toward the camera and directional dodges make sense.
@@ -110,6 +114,8 @@ void APlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 		if (SwitchFormAction) EIC->BindAction(SwitchFormAction, ETriggerEvent::Started, this, &APlayerCharacter::OnSwitchForm);
 		if (VisionAction) EIC->BindAction(VisionAction, ETriggerEvent::Started, this, &APlayerCharacter::OnVisionBegin);
 		if (VisionAction) EIC->BindAction(VisionAction, ETriggerEvent::Completed, this, &APlayerCharacter::OnVisionEnd);
+		if (ExecuteAction) EIC->BindAction(ExecuteAction, ETriggerEvent::Started, this, &APlayerCharacter::StartExecution);
+		if (DashAction) EIC->BindAction(DashAction, ETriggerEvent::Triggered, this, &APlayerCharacter::TryDash);
 	}
 }
 
@@ -151,4 +157,14 @@ void APlayerCharacter::OnVisionBegin()
 void APlayerCharacter::OnVisionEnd()
 {
 	Vision->SetVisionActive(false);
+}
+
+void APlayerCharacter::StartExecution()
+{
+	Execution->TryExecute();
+}
+
+void APlayerCharacter::TryDash()
+{
+	Dash->TryDash();
 }

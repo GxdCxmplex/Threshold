@@ -8,11 +8,14 @@
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/App.h"
 #include "Engine/World.h"
 
 UVisionTargetComponent::UVisionTargetComponent()
 {
-	PrimaryComponentTick.bCanEverTick = false;
+	PrimaryComponentTick.bCanEverTick = true;
+	PrimaryComponentTick.bStartWithTickEnabled = false;
 }
 
 void UVisionTargetComponent::BeginPlay()
@@ -63,6 +66,12 @@ void UVisionTargetComponent::SetupVisionOnlyEffects()
 		}
 	}
 	ActiveOverlay = Overlay;
+	if (Overlay)
+	{
+		// Own instance per enemy so each one sweeps independently
+		OverlayMID = UMaterialInstanceDynamic::Create(Overlay, this);
+		if (OverlayMID) OverlayMID->SetScalarParameterValue(RevealHeightParameter, HiddenHeight);
+	}
 
 	if (Aura)
 	{
@@ -91,6 +100,65 @@ void UVisionTargetComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	Super::EndPlay(EndPlayReason);
 }
 
+void UVisionTargetComponent::SetRevealHeight(float Height)
+{
+	if (OverlayMID) OverlayMID->SetScalarParameterValue(RevealHeightParameter, Height);
+	if (AuraComp) AuraComp->SetVariableFloat(RevealHeightParameter, Height);
+}
+
+void UVisionTargetComponent::BeginSweep()
+{
+	AActor* Owner = GetOwner();
+	if (!Owner) return;
+
+	// Union of mesh bounds (meshes only, so big collision capsules or triggers do not skew it)
+	FBox Box(ForceInit);
+	TInlineComponentArray<UMeshComponent*> Meshes;
+	Owner->GetComponents(Meshes);
+	for (UMeshComponent* Mesh : Meshes)
+	{
+		if (Mesh->IsVisible()) Box += Mesh->Bounds.GetBox();
+	}
+
+	if (RevealDuration <= KINDA_SMALL_NUMBER || !Box.IsValid)
+	{
+		bSweeping = false;
+		SetComponentTickEnabled(false);
+		SetRevealHeight(RevealedHeight);
+		return;
+	}
+
+	SweepBottom = Box.Min.Z - RevealMargin;
+	SweepTop = Box.Max.Z + RevealMargin;
+	SweepElapsed = 0.f;
+	bSweeping = true;
+	SetRevealHeight(bSweepUpwards ? SweepBottom : SweepTop);
+	SetComponentTickEnabled(true);
+}
+
+void UVisionTargetComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
+{
+	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	if (!bSweeping) { SetComponentTickEnabled(false); return; }
+
+	// Real time: Vision holds global slow motion the whole time it is on
+	SweepElapsed += FApp::GetDeltaTime();
+	const float Alpha = FMath::Clamp(SweepElapsed / RevealDuration, 0.f, 1.f);
+	const float Eased = FMath::InterpEaseOut(0.f, 1.f, Alpha, 2.f);
+
+	if (Alpha >= 1.f)
+	{
+		bSweeping = false;
+		SetComponentTickEnabled(false);
+		SetRevealHeight(RevealedHeight); // fully open, whatever the mesh bounds were
+		return;
+	}
+
+	const float From = bSweepUpwards ? SweepBottom : SweepTop;
+	const float To = bSweepUpwards ? SweepTop : SweepBottom;
+	SetRevealHeight(FMath::Lerp(From, To, Eased));
+}
+
 void UVisionTargetComponent::ApplyReveal(bool bVisionOn)
 {
 	bVisionOnCached = bVisionOn;
@@ -99,6 +167,20 @@ void UVisionTargetComponent::ApplyReveal(bool bVisionOn)
 	if (!Owner) return;
 
 	const bool bShow = bVisionOn && bRevealable;
+	const bool bWasShowing = bShowing;
+	bShowing = bShow;
+
+	if (!bShow)
+	{
+		// Snap back, no smoothing
+		bSweeping = false;
+		SetComponentTickEnabled(false);
+		SetRevealHeight(HiddenHeight);
+	}
+	else if (!bWasShowing)
+	{
+		SetRevealHeight(HiddenHeight);
+	}
 
 	TInlineComponentArray<UMeshComponent*> Meshes;
 	Owner->GetComponents(Meshes);
@@ -108,7 +190,8 @@ void UVisionTargetComponent::ApplyReveal(bool bVisionOn)
 		Mesh->SetRenderCustomDepth(bShow);
 		if (ActiveOverlay)
 		{
-			Mesh->SetOverlayMaterial(bShow ? ActiveOverlay.Get() : nullptr);
+			UMaterialInterface* Mat = OverlayMID ? static_cast<UMaterialInterface*>(OverlayMID.Get()) : ActiveOverlay.Get();
+			Mesh->SetOverlayMaterial(bShow ? Mat : nullptr);
 		}
 	}
 
@@ -124,6 +207,12 @@ void UVisionTargetComponent::ApplyReveal(bool bVisionOn)
 			AuraComp->Deactivate();
 			AuraComp->SetVisibility(false);
 		}
+	}
+
+	// Start the sweep only on the off -> on transition (repeat calls must not restart it)
+	if (bShow && !bWasShowing)
+	{
+		BeginSweep();
 	}
 }
 

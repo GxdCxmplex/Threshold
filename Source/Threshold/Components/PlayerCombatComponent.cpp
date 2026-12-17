@@ -116,6 +116,9 @@ void UPlayerCombatComponent::UpdateTickState()
 	SetComponentTickEnabled(bHitWindowOpen || bAttackBuffered);
 }
 
+void UPlayerCombatComponent::EnterExecution() { CancelAttack(); SetState(ECombatState::Executing); }
+void UPlayerCombatComponent::ExitExecution() { if (State == ECombatState::Executing) SetState(ECombatState::Idle); }
+
 // ---------------------------------------------------------------------------
 // Attacks
 // ---------------------------------------------------------------------------

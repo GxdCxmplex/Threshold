@@ -11,6 +11,8 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Animation/AnimInstance.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
 #include "Animation/AnimMontage.h"
 #include "Engine/DamageEvents.h"
 #include "Engine/Engine.h"
@@ -83,6 +85,16 @@ void ABaseEnemyCharacter::Tick(float DeltaSeconds)
 	{
 		UpdateAttackHit();
 	}
+
+	if (DissolveElapsed >= 0.f)
+	{
+		UpdateDissolve(DeltaSeconds);
+	}
+
+	if (DeathFadeElapsed >= 0.f)
+	{
+		UpdateDeathFade(DeltaSeconds);
+	}
 }
 
 void ABaseEnemyCharacter::SetAwareness(EEnemyAwareness NewAwareness)
@@ -104,7 +116,7 @@ void ABaseEnemyCharacter::SetAwareness(EEnemyAwareness NewAwareness)
 float ABaseEnemyCharacter::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent,
 	AController* EventInstigator, AActor* DamageCauser)
 {
-	if (State == ECombatState::Dead) return 0.f;
+	if (State == ECombatState::Dead || bBeingExecuted) return 0.f; // a finisher victim only dies to its finisher
 
 	// Scale by how well the hitting form works against this enemy
 	float Effectiveness = 1.f;
@@ -228,7 +240,11 @@ void ABaseEnemyCharacter::EndStagger()
 	{
 		if (AI->BrainComponent)
 		{
-			AI->BrainComponent->ResumeLogic(TEXT("Staggered"));
+			// Don't wake the AI while a finisher is playing; SetAttackLock(false) does that
+			if (!bAttackLocked && !bBeingExecuted)
+			{
+				AI->BrainComponent->ResumeLogic(TEXT("Staggered"));
+			}
 		}
 	}
 }
@@ -241,6 +257,7 @@ bool ABaseEnemyCharacter::CanAttackTarget(const AActor* Target) const
 {
 	if (!CombatData || !Target) return false;
 	if (State == ECombatState::Dead || State == ECombatState::Staggered) return false;
+	if (bAttackLocked || bBeingExecuted) return false;
 	if (GetWorld()->GetTimeSeconds() < NextAttackTime) return false;
 	if (const UHealthComponent* TargetHealth = Target->FindComponentByClass<UHealthComponent>())
 	{
@@ -252,7 +269,7 @@ bool ABaseEnemyCharacter::CanAttackTarget(const AActor* Target) const
 
 bool ABaseEnemyCharacter::StartAttack(AActor* Target)
 {
-	if (State != ECombatState::Idle || !CombatData) return false;
+	if (State != ECombatState::Idle || !CombatData || bAttackLocked || bBeingExecuted) return false;
 
 	UAnimMontage* Montage = CombatData->AttackMontage.LoadSynchronous();
 	UAnimInstance* Anim = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
@@ -404,6 +421,165 @@ void ABaseEnemyCharacter::UpdateAttackHit()
 }
 
 // ---------------------------------------------------------------------------
+// Finishers (Ruin / Grace)
+// ---------------------------------------------------------------------------
+
+float ABaseEnemyCharacter::GetHealthFraction() const
+{
+	return Health ? Health->GetHealthFraction() : 1.f;
+}
+
+EThresholdAlignment ABaseEnemyCharacter::GetAlignment() const
+{
+	return CombatData ? CombatData->Alignment : EThresholdAlignment::Neutral;
+}
+
+bool ABaseEnemyCharacter::CanBeExecuted() const
+{
+	if (State == ECombatState::Dead || bBeingExecuted) return false;
+	return CombatData ? CombatData->bExecutable : true;
+}
+
+void ABaseEnemyCharacter::SetAttackLock(bool bLocked)
+{
+	if (bAttackLocked == bLocked) return;
+	bAttackLocked = bLocked;
+	if (State == ECombatState::Dead) return;
+
+	AAIController* AI = Cast<AAIController>(GetController());
+	if (bLocked)
+	{
+		CancelAttack(); // even a swing in progress stops
+		GetCharacterMovement()->StopMovementImmediately();
+		if (AI)
+		{
+			AI->StopMovement();
+			if (AI->BrainComponent) AI->BrainComponent->PauseLogic(TEXT("ExecutionLock"));
+		}
+	}
+	else if (State != ECombatState::Staggered && !bBeingExecuted)
+	{
+		if (AI && AI->BrainComponent) AI->BrainComponent->ResumeLogic(TEXT("ExecutionLock"));
+	}
+}
+
+void ABaseEnemyCharacter::BeginExecuted()
+{
+	if (State == ECombatState::Dead) return;
+
+	CancelAttack();
+	bBeingExecuted = true;
+	bWhiffed = false;
+	GetWorldTimerManager().ClearTimer(StaggerTimer);
+	if (State == ECombatState::Staggered) State = ECombatState::Idle;
+
+	GetCharacterMovement()->StopMovementImmediately();
+	GetCharacterMovement()->DisableMovement(); // the ability moves the actor itself
+	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+	if (AAIController* AI = Cast<AAIController>(GetController()))
+	{
+		AI->StopMovement();
+		if (AI->BrainComponent) AI->BrainComponent->PauseLogic(TEXT("Executed"));
+	}
+}
+
+void ABaseEnemyCharacter::CancelExecuted()
+{
+	if (!bBeingExecuted || State == ECombatState::Dead) return;
+
+	bBeingExecuted = false;
+	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+	if (!bAttackLocked)
+	{
+		if (AAIController* AI = Cast<AAIController>(GetController()))
+		{
+			if (AI->BrainComponent) AI->BrainComponent->ResumeLogic(TEXT("Executed"));
+		}
+	}
+}
+
+void ABaseEnemyCharacter::ExecuteKill(AActor* Killer, bool bDissolve, float DissolveTime)
+{
+	if (State == ECombatState::Dead || !Health) return;
+
+	bDissolveOnDeath = bDissolve;
+	DissolveDuration = FMath::Max(0.1f, DissolveTime);
+
+	// Straight to the engine's damage path so it skips our "immune while executed" rule
+	AActor::TakeDamage(Health->GetMaxHealth() * 10.f, FDamageEvent(), nullptr, Killer);
+	bBeingExecuted = false;
+}
+
+void ABaseEnemyCharacter::BeginDissolve()
+{
+	USkeletalMeshComponent* MeshComp = GetMesh();
+	if (!MeshComp) return;
+
+	DissolveMIDs.Reset();
+	for (int32 i = 0; i < MeshComp->GetNumMaterials(); ++i)
+	{
+		if (UMaterialInstanceDynamic* MID = MeshComp->CreateDynamicMaterialInstance(i))
+		{
+			DissolveMIDs.Add(MID);
+		}
+	}
+	DissolveElapsed = 0.f;
+}
+
+void ABaseEnemyCharacter::StartDeathFade()
+{
+	USkeletalMeshComponent* MeshComp = GetMesh();
+	UMaterialInterface* Fade = CombatData ? CombatData->DeathFadeMaterial.LoadSynchronous() : nullptr;
+	if (!MeshComp || !Fade) return;
+
+	// The vision overlay and aura are gone by now (dead enemies are not revealable); the body fades as it lies
+	MeshComp->SetOverlayMaterial(nullptr);
+
+	DeathFadeMIDs.Reset();
+	for (int32 i = 0; i < MeshComp->GetNumMaterials(); ++i)
+	{
+		UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(Fade, this);
+		MeshComp->SetMaterial(i, MID);
+		MID->SetScalarParameterValue(CombatData->DeathFadeParam, 0.f);
+		if (!CombatData->DeathFadeSliceParam.IsNone())
+		{
+			MID->SetScalarParameterValue(CombatData->DeathFadeSliceParam, 0.f);
+		}
+		DeathFadeMIDs.Add(MID);
+	}
+	DeathFadeElapsed = 0.f;
+}
+
+void ABaseEnemyCharacter::UpdateDeathFade(float DeltaSeconds)
+{
+	DeathFadeElapsed += DeltaSeconds;
+	const float Alpha = FMath::Clamp(DeathFadeElapsed / FMath::Max(CombatData->DeathFadeTime, 0.1f), 0.f, 1.f);
+	const float Value = FMath::Lerp(0.f, CombatData->DeathFadeMax, Alpha);
+	for (UMaterialInstanceDynamic* MID : DeathFadeMIDs)
+	{
+		if (MID) MID->SetScalarParameterValue(CombatData->DeathFadeParam, Value);
+	}
+	if (Alpha >= 1.f)
+	{
+		DeathFadeElapsed = -1.f;
+		Destroy(); // fully invisible: nothing left to keep
+	}
+}
+
+void ABaseEnemyCharacter::UpdateDissolve(float DeltaSeconds)
+{
+	DissolveElapsed += DeltaSeconds;
+	const float Alpha = FMath::Clamp(DissolveElapsed / DissolveDuration, 0.f, 1.f);
+	for (UMaterialInstanceDynamic* MID : DissolveMIDs)
+	{
+		if (MID) MID->SetScalarParameterValue(DissolveParameterName, Alpha);
+	}
+	if (Alpha >= 1.f) DissolveElapsed = -1.f;
+}
+
+// ---------------------------------------------------------------------------
 // Misc
 // ---------------------------------------------------------------------------
 
@@ -448,7 +624,11 @@ void ABaseEnemyCharacter::HandleDeath(AActor* Killer)
 	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
 	UAnimMontage* DeathMontage = CombatData ? CombatData->DeathMontage.LoadSynchronous() : nullptr;
-	if (DeathMontage)
+	if (bDissolveOnDeath)
+	{
+		BeginDissolve(); // Grace: no death animation, no ragdoll, the body dissolves where it hangs
+	}
+	else if (DeathMontage)
 	{
 		PlayMontage(DeathMontage);
 	}
@@ -459,6 +639,13 @@ void ABaseEnemyCharacter::HandleDeath(AActor* Killer)
 		GetMesh()->SetSimulatePhysics(true);
 	}
 
-	SetLifeSpan(CombatData ? CombatData->DeathLifeSpan : 5.f);
+	float LifeSpan = bDissolveOnDeath ? DissolveDuration + 0.3f : (CombatData ? CombatData->DeathLifeSpan : 5.f);
+	if (!bDissolveOnDeath && CombatData && !CombatData->DeathFadeMaterial.IsNull())
+	{
+		// Lies where it fell, then fades. The lifespan is only a backstop for the fade.
+		GetWorldTimerManager().SetTimer(DeathFadeTimer, this, &ABaseEnemyCharacter::StartDeathFade, CombatData->DeathFadeDelay, false);
+		LifeSpan = FMath::Max(LifeSpan, CombatData->DeathFadeDelay + CombatData->DeathFadeTime + 1.f);
+	}
+	SetLifeSpan(LifeSpan);
 	OnDied.Broadcast(this);
 }

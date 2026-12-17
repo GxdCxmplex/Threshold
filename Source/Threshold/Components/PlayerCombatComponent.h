@@ -84,6 +84,9 @@ public:
 	void EndHitWindow(const UAnimSequenceBase* Source = nullptr);
 	void OpenComboWindow(const UAnimSequenceBase* Source);
 	void CloseComboWindow(const UAnimSequenceBase* Source);
+	bool CanStartExecution() const { return State == ECombatState::Idle || State == ECombatState::Recovering; }
+	void EnterExecution();
+	void ExitExecution();
 
 protected:
 	/** Active weapon form (set in the character Blueprint, e.g. DA_Form_Edge). */

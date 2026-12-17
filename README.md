@@ -1,31 +1,44 @@
 # Threshold
 
-A third-person melee action demo built in **Unreal Engine 5.8** with a **C++-first** architecture. The player fights bare-handed, switches between transforming weapon forms, and (planned) uses *Threshold Vision* to see what the dark hides. The project is a portfolio piece focused on gameplay systems and game feel: everything combat-related is code-driven and data-driven, with Blueprints and assets used for content only.
+A third-person melee action demo built in **Unreal Engine 5.8** with a **C++-first** architecture. An angel and a demon guide the player through arena trials. The player fights bare-handed, switches between transforming forms aligned with the two sides, and uses *Threshold Vision* to see what the dark hides. The project is a portfolio piece focused on gameplay systems and game feel: combat is code-driven and data-driven, with Blueprints and assets used for content only.
 
-> **Status:** Phase 1 complete (core combat loop). Threshold Vision and encounter content are in progress.
+> **Status:** Phases 0-4 complete (combat, forms, enemy framework, Threshold Vision, finishers, dash). Next: the first complete encounter and enemy variants.
+
+---
 
 ## What works today
 
 **Player combat**
 - Montage-driven combo with a hit window per attack (`ANS_HitWindow`) and a combo window (`ANS_ComboWindow`).
-- Input buffer, per-hit cooldown, combo end cooldown and a grace period to continue a combo, so spamming feels forgiving and deliberate play feels precise.
-- Hits are swept spheres along the hand sockets (not static boxes), one hit per target per swing.
+- Input buffer, per-hit cooldown, combo end cooldown and a grace period to continue a combo.
+- Hits are swept spheres along the hand sockets, one hit per target per swing.
 - Hitstop (local time dilation), camera shake, Niagara impact effect at the target's torso, per-form impact scale.
-- Directional dodge (4 ways, picked from movement input relative to facing) with i-frames from an anim notify state and a failsafe so invulnerability can never get stuck.
-- Hit reaction: knockback, short stagger that cancels the combo, camera shake. Death with ragdoll or montage, then level restart.
+- Directional dodge with i-frames from an anim notify state and a failsafe so invulnerability can never get stuck.
+- Hit reaction (knockback, stagger, shake). Death with ragdoll or montage, then level restart.
+- **Dash attack:** a gap-closer toward the enemy near the crosshair, driven from code (speed, stop distance, timing in a data asset), with a per-form sword, ribbon trail and hit effect. The strike deals form damage and stagger and hands control back early so a normal combo can follow.
 
-**Transforming forms**
-- Switch forms at runtime (`Edge`: fast and precise, `Weight`: slow and heavy; `Reach` planned). A form is a data asset: montages, damage, stagger power, attack speed, lunge, theme colour, attack trail, arm VFX.
-- `OnFormChanged` event drives VFX and (planned) UI. Form VFX live in their own component and never touch combat logic.
-- Per-form attack trails (Niagara ribbon on any socket list) tinted by the form's colour.
+**Transforming forms with alignment**
+- `Edge` is **Angelic** (fast, precise), `Weight` is **Demonic** (slow, heavy). `Reach` is planned. A form is a data asset: montages, damage, stagger power, attack speed, lunge, theme colour, trail, arm VFX, alignment.
+- `OnFormChanged` drives VFX and (planned) UI. Form VFX never touch combat logic.
 
 **Enemies**
-- One base class, new enemy types are mostly a new data asset: health, speeds, attack, senses, reactions.
-- **Compatibility:** every enemy has a per-form effectiveness table, so the form you pick changes how a fight plays out.
-- **Stagger meter** that fills from hits, drains over time, and on overflow cancels the enemy's attack and pauses its AI.
-- **Awareness AI** in three states: *Unaware* (wanders, notices only inside a front view cone), *Investigating* (walks to the last known position or to where damage came from), *Alerted* (has a target, sees all around, remembers for a few seconds after losing sight).
-- Attacks use the same pattern as the player: montage plus an anim notify state for the hit window. The wind-up is whatever comes before the window, which gives the player a readable tell.
-- **Perfect dodge:** if the player is in i-frames while a swing is live and nearby, the enemy overreaches and falls, then takes bonus damage while down. Exposed as an `OnWhiffed` event for slow-mo, sound or UI.
+- One base class; a new enemy type is mostly a new data asset: health, speeds, attack, senses, reactions.
+- **Alignment:** every enemy is demonic or angelic. A hit interrupts its wind-up only if the hit's alignment matches the enemy's. The two variants look identical to the eye; **Threshold Vision** tells them apart.
+- **Compatibility** table per form, **stagger meter**, **awareness AI** (Unaware / Investigating / Alerted, front view cone, memory time, investigates the source of damage).
+- Attacks use montage plus an anim notify state for the hit window; the wind-up is the tell.
+- **Perfect dodge:** dodging a live swing at close range makes the enemy overreach and fall, then take bonus damage. Exposed as `OnWhiffed`.
+- **Death fade:** after a normal death the body lies where it fell, then its materials swap to a fade material that sweeps a `BandWidth` parameter until it is invisible.
+
+**Threshold Vision**
+- A world subsystem keeps a registry of targets. While Vision is on, targets write their kind (demonic, angelic, passage, marker) into the custom stencil and a post-process material draws a coloured outline through walls over a greyed-out world.
+- Targets also show **Vision-only** effects: an overlay material that sweeps in from the feet up (`RevealHeight`, smooth on, instant off) and an optional Niagara aura.
+- Vision holds a **slow-motion** for as long as it is active (`UTimeSlowSubsystem`, real-time so the slow-down itself is not slowed).
+
+**Finishers**
+Both need a target at or below a health threshold, picked with the camera crosshair. While one plays, the player is invulnerable and every enemy in the level is locked (no attacks, AI paused).
+- **Ruin (demonic form):** the player teleports behind the enemy, leaving a fading afterimage, a sword appears in hand with a ribbon trail, and the cut lands on an animation notify. The enemy is replaced by two halves with a cut material that ragdoll apart (world-only collision), then fade out.
+- **Grace (angelic form):** the enemy is lifted with telekinesis under a continuous camera shake, the two face each other, then the body dissolves from the feet up with an ember effect and a ribbon.
+- Both are data assets (`UExecutionAbilityData`); timings, VFX, montages and rules live in the asset, the sequence lives in `UExecutionComponent`.
 
 ---
 
@@ -33,26 +46,33 @@ A third-person melee action demo built in **Unreal Engine 5.8** with a **C++-fir
 
 ```
 Source/Threshold/
-├── Animation/    Anim notify states (hit windows, combo window, dodge i-frames, trails)
+├── Animation/    Anim notify states (hit windows, combo window, i-frames, trails)
+├── Abilities/    Finishers (UExecutionComponent), dash (UDashAttackComponent),
+│                 UBodyCloneActor (afterimage and cut halves), UAbilityEventNotify
 ├── Player/       APlayerCharacter, controller, game mode
-├── Components/   UPlayerCombatComponent, UHealthComponent, UFormVfxComponent
-├── Combat/       Shared types (ECombatState, EThresholdForm) and FThresholdDamageEvent
-├── Data/         Data assets (UThresholdFormData, UEnemyCombatData, UDodgeData)
+├── Components/   UPlayerCombatComponent, UHealthComponent, UFormVfxComponent, UDissolveComponent
+├── Combat/       ECombatState, EThresholdForm, EThresholdAlignment, FThresholdDamageEvent
+├── Data/         UThresholdFormData, UEnemyCombatData, UDodgeData, ability data assets
 ├── Enemies/      ABaseEnemyCharacter
-└── AI/           Enemy AI controller, Behavior Tree tasks and services
+├── AI/           Enemy AI controller, Behavior Tree tasks and services
+├── Vision/       UVisionSubsystem, UVisionTargetComponent, UThresholdVisionComponent
+└── Core/         UTimeSlowSubsystem and its Blueprint library
 ```
 
 **Key design decisions**
 
 | Decision | Why |
 |---|---|
-| **State machine (`ECombatState`) instead of bools** | Idle, Attacking, Recovering, Dodging, Staggered, Transforming, Dead. One place decides what is allowed, so "can I dodge now?" and "can I switch form?" are one-line checks and bugs like attacking while staggered cannot happen. |
-| **Data assets for forms, enemies, dodge** | Designers tune feel and balance without recompiling. Soft references keep memory low and loads explicit. |
-| **Anim notify states drive hit timing** | Hit windows are authored on the animation, so animators and designers control timing. Stale notifies from interrupted montages are filtered by comparing against the current montage. |
-| **Damage through the engine pipeline** | `FThresholdDamageEvent` (a custom `FDamageEvent`) carries form, stagger power and hit direction through `AActor::TakeDamage`. The enemy scales by its compatibility table; `UHealthComponent` only listens to `OnTakeAnyDamage`. |
-| **Components are decoupled by events** | Combat fires `OnFormChanged`; VFX and UI subscribe. Health fires `OnHealthChanged`/`OnDeath`; combat, character and HUD subscribe. Nothing reaches into anything else. |
-| **Hand-bone swept traces** | Per-frame sweeps between last and current socket position avoid tunnelling on fast swings. Ticking is only enabled while a hit window is open or a click is buffered. |
-| **Behavior Tree with C++ nodes** | Latent attack task (finishes on a native delegate when the montage ends), a service that maintains `CanAttack`, wander and investigate helpers. The tree stays readable; the logic stays testable. |
+| **State machine (`ECombatState`) instead of bools** | Idle, Attacking, Recovering, Dodging, Staggered, Transforming, Executing, Dead. One place decides what is allowed, so "can I dodge now?" is a one-line check. |
+| **Data assets for forms, enemies, abilities** | Tune feel and balance without recompiling. Soft references keep memory low and loads explicit. |
+| **Anim notifies drive timing** | Hit windows, the Ruin cut, ribbon stops and the dash strike are authored on the animation through one generic `Ability Event` notify, so animators control timing. |
+| **Damage through the engine pipeline** | `FThresholdDamageEvent` carries form, alignment, stagger and direction through `AActor::TakeDamage`. The enemy scales by compatibility; health only listens to `OnTakeAnyDamage`. |
+| **Alignment instead of weak points** | The hit rule (match the enemy's alignment to interrupt) gives Vision a purpose without firearms, and makes form choice a decision. |
+| **Vision as a subsystem plus components** | Targets register themselves; the subsystem owns on/off; the camera component owns the post-process. Gameplay code never touches materials. |
+| **One lock for special moves** | Finishers and the dash share the `Executing` state, so nothing else can start during them. |
+| **Disposable clone actor** | The afterimage and the cut halves are the same small actor with different settings (frozen pose or ragdoll, fade parameter, delay). |
+| **Components decoupled by events** | `OnFormChanged`, `OnDeath`, `OnTargetChanged`, `OnExecutionActiveChanged`: UI and VFX subscribe, nothing reaches into anything else. |
+| **Behavior Tree with C++ nodes** | Latent attack task, a service that maintains `CanAttack`, wander and investigate helpers. |
 
 ---
 
@@ -65,11 +85,10 @@ Requirements: Unreal Engine 5.8, Visual Studio with the "Game development with C
 3. Build the `Threshold` project, configuration **Development Editor**, platform **Win64**.
 4. Open the project and the test map.
 
-Notes: adding new C++ classes or changing headers requires closing the editor and rebuilding. Live Coding only handles function-body edits.
+Project settings: **Custom Depth-Stencil Pass = Enabled with Stencil** (needed by Vision). Adding C++ classes or changing headers requires closing the editor and rebuilding; Live Coding only handles function-body edits.
 
 ## Controls
 
-> Adjust to your Input Mapping Context.
 
 | Action | Input |
 |---|---|
@@ -77,20 +96,24 @@ Notes: adding new C++ classes or changing headers requires closing the editor an
 | Attack | Left Mouse Button |
 | Dodge | Q |
 | Switch form | E |
+| Threshold Vision | F |
+| Finisher (Ruin / Grace by form) | G |
+| Dash attack | Ctrl |
 
 ---
 
 ## Roadmap
 
-- [x] **Phase 0** Project setup, C++ character, input, camera, health
-- [x] **Phase 1** Combat core: combo, dodge, forms, enemies, awareness AI, hit reactions, death and restart
-- [ ] **Phase 2** Threshold Vision spike (stencil post-process highlighting through walls)
-- [ ] **Phase 3** Vision system: possessed enemies, weak points, hidden passages
-- [ ] **Phase 4** Enemy types and compatibility tuning
-- [ ] **Phase 5** Encounter manager and arena trials
-- [ ] **Phase 6** Boss
-- [ ] **Phase 7** UI: form wheel, health, Vision indicator
-- [ ] **Phase 8** Polish, profiling with Unreal Insights, write-up
+- [x] **Phase 0** Foundation: C++ character, input, camera, health
+- [x] **Phase 1** Player combat: combo, dodge, hit reactions, death and restart
+- [x] **Phase 2** Transforming weapon forms
+- [x] **Phase 3** Enemy framework: data-driven enemies, awareness AI, stagger, perfect dodge
+- [x] **Phase 4** Threshold Vision: stencil outline, alignment reveal, held slow-motion, Vision-only aura and overlay. Finishers (Ruin, Grace), dash attack and death fade were pulled forward from later phases.
+- [ ] **Phase 5** First complete encounter
+- [ ] **Phase 6** Supernatural abilities (Grace and Ruin as unlockable powers, further abilities)
+- [ ] **Phase 7** Enemy variety (Possessed, Bound, Unbound)
+- [ ] **Phase 8** Encounter manager and boss
+- [ ] **Phase 9** Presentation, UI (form wheel, Vision indicator), polish, profiling with Unreal Insights, write-up
 
 ## Credits
 

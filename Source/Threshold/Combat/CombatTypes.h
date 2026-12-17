@@ -17,7 +17,8 @@ enum class ECombatState : uint8
 	Dodging,
 	Staggered,
 	Transforming,   // Weapon form change in progress
-	Dead
+	Dead,
+	Executing,      // Special attack or finishing move; blocks all other actions
 };
 
 UENUM(BlueprintType)

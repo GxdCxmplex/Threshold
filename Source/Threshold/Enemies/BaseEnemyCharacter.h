@@ -11,6 +11,7 @@ class UEnemyCombatData;
 class UAnimMontage;
 class UAnimSequenceBase;
 class UBehaviorTree;
+class UMaterialInstanceDynamic;
 class ABaseEnemyCharacter;
 
 /** Awareness drives walk speed and the locomotion look: wandering vs chasing. */
@@ -82,6 +83,30 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Enemy")
 	bool IsWhiffed() const { return bWhiffed; }
 
+	UFUNCTION(BlueprintPure, Category = "Enemy")
+	float GetHealthFraction() const;
+
+	UFUNCTION(BlueprintPure, Category = "Enemy")
+	EThresholdAlignment GetAlignment() const;
+
+	UFUNCTION(BlueprintPure, Category = "Enemy")
+	bool IsBeingExecuted() const { return bBeingExecuted; }
+
+	/** False for dead, already-executed or non-executable (boss) enemies. */
+	bool CanBeExecuted() const;
+
+	// --- Finisher hooks, called by the player's UExecutionComponent ---
+
+	/** The enemy is the victim: AI frozen, collision off, immune to other damage until it dies or CancelExecuted. */
+	void BeginExecuted();
+	void CancelExecuted();
+
+	/** Kills the enemy now. With bDissolve it fades out through the material's dissolve parameter instead of ragdolling. */
+	void ExecuteKill(AActor* Killer, bool bDissolve, float DissolveTime);
+
+	/** While locked the enemy cannot attack and its AI is paused (used while the player performs a finisher). */
+	void SetAttackLock(bool bLocked);
+
 	// --- Attacks (called by the Behavior Tree) ---
 
 	/** True if the target is in range, the cooldown is over, and the enemy is not dead or staggered. */
@@ -131,6 +156,10 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "Enemy|Debug")
 	bool bDrawAttackDebug = false;
 
+	/** Scalar parameter (0 = solid, 1 = gone) that the enemy's materials expose for the Grace dissolve. */
+	UPROPERTY(EditAnywhere, Category = "Enemy|Execution")
+	FName DissolveParameterName = TEXT("Dissolve");
+
 private:
 	// Stagger
 	void AddStagger(float Amount, EThresholdAlignment HitAlignment);
@@ -151,6 +180,26 @@ private:
 	EEnemyAwareness Awareness = EEnemyAwareness::Unaware;
 	bool bWhiffed = false;
 	bool bAttackHitStarted = false; // the current attack's strike window has opened
+	bool bBeingExecuted = false;
+	bool bAttackLocked = false;
+	bool bDissolveOnDeath = false;
+	float DissolveDuration = 1.f;
+	float DissolveElapsed = -1.f; // < 0 = not dissolving
+
+	UPROPERTY()
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> DissolveMIDs;
+
+	void BeginDissolve();
+	void UpdateDissolve(float DeltaSeconds);
+
+	// Death fade (normal deaths): material swap after a delay, then BandWidth sweeps up
+	void StartDeathFade();
+	void UpdateDeathFade(float DeltaSeconds);
+	FTimerHandle DeathFadeTimer;
+	float DeathFadeElapsed = -1.f; // < 0 = not fading
+
+	UPROPERTY()
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> DeathFadeMIDs;
 	TWeakObjectPtr<AActor> AttackTarget;
 	TWeakObjectPtr<AActor> CombatTarget;
 	float StaggerMeter = 0.f;

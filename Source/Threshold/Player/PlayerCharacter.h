@@ -12,6 +12,8 @@ class UPlayerCombatComponent;
 class UFormVfxComponent;
 class UAnimMontage;
 class UThresholdVisionComponent;
+class UExecutionComponent;
+class UDashAttackComponent;
 struct FInputActionValue;
 
 UCLASS()
@@ -33,6 +35,8 @@ protected:
 	void OnSwitchForm();
 	void OnVisionBegin();
 	void OnVisionEnd();
+	void StartExecution();
+	void TryDash();
 	UFUNCTION()
 	void HandleDeath(AActor* Killer);
 	void RestartLevel();
@@ -64,6 +68,12 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UFormVfxComponent> FormVfx;
 
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UExecutionComponent> Execution;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UDashAttackComponent> Dash;
+
 	// The input mapping context is added by the player controller.
 	UPROPERTY(EditDefaultsOnly, Category = "Input")
 	TObjectPtr<UInputAction> MoveAction;
@@ -82,6 +92,12 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, Category = "Input")
 	TObjectPtr<UInputAction> VisionAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Input")
+	TObjectPtr<UInputAction> ExecuteAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Input")
+	TObjectPtr<UInputAction> DashAction;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Camera")
 	float MinPitch = -60.f;
