@@ -4,6 +4,7 @@
 #include "Threshold/Data/EnemyCombatData.h"
 #include "Threshold/Combat/ThresholdDamageEvent.h"
 #include "Threshold/Vision/VisionTargetComponent.h"
+#include "Threshold/AI/CombatDirectorSubsystem.h"
 #include "AIController.h"
 #include "BrainComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -259,6 +260,13 @@ bool ABaseEnemyCharacter::CanAttackTarget(const AActor* Target) const
 	if (State == ECombatState::Dead || State == ECombatState::Staggered) return false;
 	if (bAttackLocked || bBeingExecuted) return false;
 	if (GetWorld()->GetTimeSeconds() < NextAttackTime) return false;
+
+	// Only the enemies holding an attack token may attack (enemies not registered with the director are unaffected)
+	if (const UCombatDirectorSubsystem* Director = GetWorld()->GetSubsystem<UCombatDirectorSubsystem>())
+	{
+		if (Director->IsRegistered(this) && !Director->HasToken(this)) return false;
+	}
+
 	if (const UHealthComponent* TargetHealth = Target->FindComponentByClass<UHealthComponent>())
 	{
 		if (TargetHealth->IsDead()) return false; // no attacking a corpse
